@@ -36,7 +36,7 @@ Output strictly valid JSON with this schema:
 `;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-2.0-flash',
+      model: 'gemini-3.8-flash',
       contents: prompt,
       config: {
         responseMimeType: 'application/json'
@@ -81,7 +81,7 @@ exports.solveStudentDoubt = async (req, res) => {
     contents.push(questionText || 'Please explain and solve the problem in this image.');
 
     const response = await ai.models.generateContent({
-      model: 'gemini-2.0-flash',
+      model: 'gemini-3.8-flash',
       contents: contents,
       config: {
         systemInstruction: systemInstruction
@@ -205,13 +205,12 @@ Output strictly valid JSON with no markdown wrapping:
 `;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-2.0-flash',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json'
-      }
-    });
-
+  model: 'gemini-3.8-flash',
+  contents: prompt,
+  config: {
+    responseMimeType: 'application/json'
+  }
+});
     const parsedPaper = JSON.parse(response.text.trim());
     return res.status(200).json({ success: true, data: parsedPaper });
 
