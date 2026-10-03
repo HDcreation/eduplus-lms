@@ -114,3 +114,109 @@ exports.solveStudentDoubt = async (req, res) => {
     return res.status(500).json({ success: false, message: 'AI failed to solve doubt.', error: error.message });
   }
 };
+
+// 3. Generate Full Exam Paper adhering to Blueprints
+exports.generateExamPaper = async (req, res) => {
+  try {
+    const { 
+      institutionName, 
+      subject, 
+      gradeLevel, 
+      examTitle, 
+      timeAllowed, 
+      topics, 
+      blueprint 
+    } = req.body;
+
+    if (!subject || !topics) {
+      return res.status(400).json({ success: false, message: 'Subject and topics are required.' });
+    }
+
+    const prompt = `
+You are an expert academic controller and curriculum designer for schools and colleges.
+Generate an official examination question paper matching this specification:
+
+- Institution Name: ${institutionName || 'Department of Examinations'}
+- Examination: ${examTitle || 'Mid-Term Examination'}
+- Subject: ${subject}
+- Class/Grade: ${gradeLevel || 'Standard'}
+- Time Allowed: ${timeAllowed || '3 Hours'}
+- Topics/Syllabus: ${topics}
+- Blueprint / Structure:
+  * Section A: Objective / Multiple Choice Questions (1 Mark each)
+  * Section B: Short Answer / Conceptual Questions (3 Marks each)
+  * Section C: Long Answer / Analytical / Problem-Solving Questions (5 Marks each)
+
+Output strictly valid JSON with no markdown wrapping:
+{
+  "header": {
+    "institution": "${institutionName || 'Academic Institution'}",
+    "exam": "${examTitle || 'Examination'}",
+    "subject": "${subject}",
+    "grade": "${gradeLevel || 'Standard'}",
+    "time": "${timeAllowed || '3 Hours'}",
+    "totalMarks": 50,
+    "generalInstructions": [
+      "All questions are compulsory unless internal choice is given.",
+      "Section A consists of objective questions.",
+      "Use of calculators is restricted unless specified."
+    ]
+  },
+  "sections": [
+    {
+      "sectionName": "SECTION A",
+      "instruction": "Answer all questions. Each question carries 1 mark.",
+      "questions": [
+        {
+          "questionNumber": 1,
+          "questionText": "Question description",
+          "options": ["(a) Option 1", "(b) Option 2", "(c) Option 3", "(d) Option 4"],
+          "marks": 1,
+          "answerKey": "(a) Option 1"
+        }
+      ]
+    },
+    {
+      "sectionName": "SECTION B",
+      "instruction": "Answer all questions. Each question carries 3 marks.",
+      "questions": [
+        {
+          "questionNumber": 5,
+          "questionText": "Analytical or descriptive prompt",
+          "marks": 3,
+          "answerKey": "Key points required for full marks"
+        }
+      ]
+    },
+    {
+      "sectionName": "SECTION C",
+      "instruction": "Answer all questions. Each question carries 5 marks.",
+      "questions": [
+        {
+          "questionNumber": 8,
+          "questionText": "Comprehensive problem or essay prompt",
+          "marks": 5,
+          "answerKey": "Step-by-step marking rubric"
+        }
+      ]
+    }
+  ]
+}
+`;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.0-flash',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json'
+      }
+    });
+
+    const parsedPaper = JSON.parse(response.text.trim());
+    return res.status(200).json({ success: true, data: parsedPaper });
+
+  } catch (error) {
+    console.error('[Exam Paper Gen Error]:', error);
+    return res.status(500).json({ success: false, message: 'Failed to generate question paper.', error: error.message });
+  }
+};
