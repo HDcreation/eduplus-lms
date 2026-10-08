@@ -1,6 +1,18 @@
 const ai = require('../config/ai');
 const DoubtLog = require('../models/DoubtLog');
 
+// Helper to strip markdown code blocks if the model outputs them
+const cleanAndParseJSON = (rawText) => {
+  if (!rawText) throw new Error('Empty response received from AI model.');
+  let cleaned = rawText.trim();
+  if (cleaned.startsWith('```json')) {
+    cleaned = cleaned.replace(/^```json\s*/, '').replace(/\s*```$/, '');
+  } else if (cleaned.startsWith('```')) {
+    cleaned = cleaned.replace(/^```\s*/, '').replace(/\s*```$/, '');
+  }
+  return JSON.parse(cleaned.trim());
+};
+
 // 1. Generate Structured Quiz for Teachers
 exports.generateQuiz = async (req, res) => {
   try {
@@ -36,19 +48,25 @@ Output strictly valid JSON with this schema:
 `;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-1.5-flash',
+      model: 'gemini-2.5-flash',
       contents: prompt,
       config: {
         responseMimeType: 'application/json'
       }
     });
 
-    const parsedQuiz = JSON.parse(response.text.trim());
+    const rawText = typeof response.text === 'function' ? response.text() : response.text;
+    const parsedQuiz = cleanAndParseJSON(rawText);
+
     return res.status(200).json({ success: true, data: parsedQuiz });
 
   } catch (error) {
     console.error('[AI Quiz Gen Error]:', error);
-    return res.status(500).json({ success: false, message: 'Failed to generate quiz with AI.', error: error.message });
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to generate quiz with AI.',
+      error: error.message
+    });
   }
 };
 
@@ -81,18 +99,18 @@ exports.solveStudentDoubt = async (req, res) => {
     contents.push(questionText || 'Please explain and solve the problem in this image.');
 
     const response = await ai.models.generateContent({
-      model: 'gemini-1.5-flash',
+      model: 'gemini-2.5-flash',
       contents: contents,
       config: {
         systemInstruction: systemInstruction
       }
     });
 
-    const aiSolution = response.text;
+    const aiSolution = typeof response.text === 'function' ? response.text() : response.text;
 
-    // Log the doubt interaction
+    // Log interaction safely without breaking user flow if DB has an issue
     if (studentId && tenantId) {
-      await DoubtLog.create({
+      DoubtLog.create({
         studentId,
         tenantId,
         subject: subject || 'General',
@@ -100,7 +118,7 @@ exports.solveStudentDoubt = async (req, res) => {
         hasImageAttachment: Boolean(imageBase64),
         mode: mode || 'direct_solution',
         aiResponse: aiSolution
-      });
+      }).catch(err => console.error('[DoubtLog DB Save Warning]:', err.message));
     }
 
     return res.status(200).json({
@@ -111,7 +129,11 @@ exports.solveStudentDoubt = async (req, res) => {
 
   } catch (error) {
     console.error('[AI Doubt Solver Error]:', error);
-    return res.status(500).json({ success: false, message: 'AI failed to solve doubt.', error: error.message });
+    return res.status(500).json({
+      success: false,
+      message: 'AI failed to solve doubt.',
+      error: error.message
+    });
   }
 };
 
@@ -205,17 +227,24 @@ Output strictly valid JSON with no markdown wrapping:
 `;
 
     const response = await ai.models.generateContent({
-  model: 'gemini-1.5-flash',
-  contents: prompt,
-  config: {
-    responseMimeType: 'application/json'
-  }
-});
-    const parsedPaper = JSON.parse(response.text.trim());
+      model: 'gemini-2.5-flash',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json'
+      }
+    });
+
+    const rawText = typeof response.text === 'function' ? response.text() : response.text;
+    const parsedPaper = cleanAndParseJSON(rawText);
+
     return res.status(200).json({ success: true, data: parsedPaper });
 
   } catch (error) {
     console.error('[Exam Paper Gen Error]:', error);
-    return res.status(500).json({ success: false, message: 'Failed to generate question paper.', error: error.message });
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to generate question paper.',
+      error: error.message
+    });
   }
 };
